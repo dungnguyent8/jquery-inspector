@@ -1,4 +1,7 @@
 $(function () {
+    var currentData = null;
+    var allEventTypes = new Set();
+
     function update() {
         chrome.devtools.inspectedWindow.eval(
             "(" + page_getDataAndEventsTree.toString() + ")()",
@@ -10,28 +13,52 @@ $(function () {
                 } else if (result.error) {
                     $('#treeRoot').html('<div class="no-content">' + result.error + '</div>');
                 } else {
+                    currentData = result;
+                    updateEventDropdown(result.allEvents || []);
                     renderTree(result);
                 }
             }
         );
     }
 
-    // Update on selection change or script trigger
+    function updateEventDropdown(eventTypes) {
+        var $select = $('#filterEvent');
+        var currentVal = $select.val();
+
+        // Only update if the set of events has changed to avoid flickering
+        var newTypes = eventTypes.sort().join(',');
+        if ($select.data('types') === newTypes) return;
+        $select.data('types', newTypes);
+
+        $select.find('option:not([value=""])').remove();
+        eventTypes.sort().forEach(function (type) {
+            $select.append($('<option></option>').val(type).text(type));
+        });
+
+        if (eventTypes.indexOf(currentVal) !== -1) {
+            $select.val(currentVal);
+        }
+    }
+
+    $('#filterData, #filterEvent').on('change', function () {
+        if (currentData) renderTree(currentData);
+    });
+
+    // Update on selection change
     update();
 
     // Context: Inspected Page
     function page_getDataAndEventsTree() {
         try {
-            // Support both $ and jQuery globals
             var $ = window.jQuery || window.$;
             if (!$) return { error: "jQuery not found on this page" };
 
             var ver = $.fn.jquery.split('.');
             var major = parseInt(ver[0]);
             var minor = parseInt(ver[1]);
-
-            // is_internal_data_ready: From jQuery 1.8+, internal events are in $._data
             var use_internal_api = (major > 1) || (major === 1 && minor >= 8);
+
+            var allEventsFound = new Set();
 
             function getHandlers(obj, elem, delegator) {
                 var res = [];
@@ -39,14 +66,12 @@ $(function () {
 
                 for (var i = 0; i < obj.length; i++) {
                     var h = obj[i];
-                    // Check matches: null selector means direct event, otherwise it's delegated
                     if (elem === undefined || !h.selector || $(elem).is(h.selector)) {
                         res.push({
                             type: delegator ? (delegator.nodeType === 9 ? 'live' : 'delegate') : 'regular',
                             code: (h.origHandler || h.handler).toString(),
                             selector: h.selector,
                             namespace: h.namespace,
-                            // In jQuery 3+, delegator info might be handled differently, we track the element
                             delegator: delegator ? (delegator.tagName + (delegator.id ? "#" + delegator.id : "")) : null
                         });
                     }
@@ -58,22 +83,19 @@ $(function () {
                 if (!el || el.nodeType !== 1) return null;
 
                 var $el = $(el);
-
-                // 1. Get Events (Direct & Delegated)
                 var internalData = use_internal_api ? $._data(el, "events") : $.data(el, "events");
                 var eventsData = internalData || {};
                 var simplifiedEvents = {};
 
-                // Direct handlers on this element
                 for (var type in eventsData) {
                     if (type === 'handle') continue;
                     var handlers = getHandlers(eventsData[type], el);
                     if (handlers.length > 0) {
                         simplifiedEvents[type] = handlers;
+                        allEventsFound.add(type);
                     }
                 }
 
-                // Ancestor handlers (Delegation/Live)
                 var currentParent = el.parentNode;
                 while (currentParent) {
                     var pData = use_internal_api ? $._data(currentParent, "events") : $.data(currentParent, "events");
@@ -84,24 +106,20 @@ $(function () {
                         var delegated = getHandlers(pEvents[type], el, currentParent);
                         if (delegated.length > 0) {
                             simplifiedEvents[type] = (simplifiedEvents[type] || []).concat(delegated);
+                            allEventsFound.add(type);
                         }
                     }
-                    // Stop at document node
                     currentParent = (currentParent.nodeType === 9) ? null : currentParent.parentNode;
                 }
 
-                // 2. Get Data (jQuery Data Cache)
                 var pureData = {};
-                // In jQuery 3, $.data(el) returns the full object
                 var allData = $.data(el) || {};
                 for (var key in allData) {
-                    // Filter out internal jQuery junk
                     if (key !== 'events' && key !== 'handle' && key.indexOf('_') !== 0 && key.indexOf('jQuery') !== 0) {
                         pureData[key] = allData[key];
                     }
                 }
 
-                // 3. HTML5 Data Attributes (jQuery 3 syncs these better, but we check manually too)
                 if (el.attributes) {
                     for (var i = 0; i < el.attributes.length; i++) {
                         var attr = el.attributes[i];
@@ -114,7 +132,6 @@ $(function () {
                     }
                 }
 
-                // 4. Recursive Children
                 var children = [];
                 for (var i = 0; i < el.children.length; i++) {
                     var childInfo = getElementInfo(el.children[i]);
@@ -136,6 +153,7 @@ $(function () {
             if (!$0) return { error: "No element selected" };
             var result = getElementInfo($0);
             result.jqueryVersion = $.fn.jquery;
+            result.allEvents = Array.from(allEventsFound);
             return result;
 
         } catch (e) {
@@ -147,6 +165,27 @@ $(function () {
         var verLabel = rootData.jqueryVersion ? ' (jQuery ' + rootData.jqueryVersion + ')' : '';
         $('#selectedElement').text(rootData.tagName + (rootData.id ? '#' + rootData.id : '') + verLabel);
 
+        var filterData = $('#filterData').is(':checked');
+        var filterEvent = $('#filterEvent').val();
+
+        // Recursively check if a node or any of its descendants match the filter
+        function checkVisibility(node) {
+            var matchesData = !filterData || node.hasData;
+            var matchesEvent = !filterEvent || (node.events && node.events[filterEvent]);
+            var selfMatches = matchesData && matchesEvent;
+
+            var anyChildMatches = false;
+            node.children.forEach(function (child) {
+                if (checkVisibility(child)) anyChildMatches = true;
+            });
+
+            node._isVisible = selfMatches || anyChildMatches;
+            node._selfMatches = selfMatches;
+            return node._isVisible;
+        }
+
+        checkVisibility(rootData);
+
         var totalElements = 0, elementsWithData = 0, elementsWithEvents = 0;
         function countStats(node) {
             totalElements++;
@@ -156,12 +195,23 @@ $(function () {
         }
         countStats(rootData);
         $('#stats').text(totalElements + ' elements (' + elementsWithData + ' w/ data, ' + elementsWithEvents + ' w/ events)');
-        $('#treeRoot').empty().append(createNodeHtml(rootData, true));
+
+        $('#treeRoot').empty();
+        if (rootData._isVisible) {
+            $('#treeRoot').append(createNodeHtml(rootData, true));
+        } else {
+            $('#treeRoot').append('<div class="no-content">No elements match the current filters.</div>');
+        }
     }
 
     function createNodeHtml(node, isRoot) {
         var $node = $('<div class="tree-node"></div>');
         var $label = $('<div class="tree-label"></div>');
+
+        if (!node._selfMatches) {
+            $label.css('opacity', '0.5');
+            $label.attr('title', 'This element doesn\'t match the filter but its children do.');
+        }
 
         if (node.hasData && node.hasEvents) $label.addClass('has-both');
         else if (node.hasData) $label.addClass('has-data');
@@ -173,7 +223,9 @@ $(function () {
         labelHtml += '<span class="element-tag">&gt;</span>';
         $label.html(labelHtml);
 
-        if (node.children.length > 0) {
+        var visibleChildren = node.children.filter(function (c) { return c._isVisible; });
+
+        if (visibleChildren.length > 0) {
             var $toggle = $('<span class="tree-toggle expanded"></span>');
             $node.append($toggle);
             $toggle.on('click', function (e) {
@@ -217,9 +269,9 @@ $(function () {
             $details.addClass('visible');
         });
 
-        if (node.children.length > 0) {
+        if (visibleChildren.length > 0) {
             var $childrenContainer = $('<div class="tree-children"></div>');
-            node.children.forEach(function (child) { $childrenContainer.append(createNodeHtml(child, false)); });
+            visibleChildren.forEach(function (child) { $childrenContainer.append(createNodeHtml(child, false)); });
             $node.append($childrenContainer);
         }
         return $node;
