@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #fff;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 20px;
+            margin-bottom: 20px;
+        }
+
+        .logo {
+            width: 64px;
+            height: 64px;
+            margin-bottom: 10px;
+        }
+
+        h1 {
+            color: #1a73e8;
+            margin: 10px 0 5px 0;
+            font-size: 24px;
+        }
+
+        .version {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .author-box {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #1a73e8;
+            margin: 20px 0;
+        }
+
+        .author-name {
+            font-weight: bold;
+            font-size: 18px;
+            color: #333;
+        }
+
+        section {
+            margin-bottom: 25px;
+        }
+
+        h2 {
+            font-size: 18px;
+            color: #1a73e8;
+            margin-bottom: 10px;
+        }
+
+        ul {
+            padding-left: 20px;
+        }
+
+        li {
+            margin-bottom: 8px;
+        }
+
+        .footer {
+            text-align: center;
+            font-size: 12px;
+            color: #999;
+            margin-top: 40px;
+            border-top: 1px solid #eee;
+            padding-top: 20px;
+        }
+
+        .back-link {
+            display: inline-block;
+            margin-bottom: 20px;
+            color: #1a73e8;
+            text-decoration: none;
+            font-size: 14px;
+        }
+
+        .back-link:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <a href="dataEventInspector.html" class="back-link">← Back to Inspector</a>
+
+        <div class="header">
+            <img src="../images/selectorInspecer_128_128.png" alt="Logo" class="logo">
+            <h1>jQuery Inspector</h1>
+            <div class="version">Version 1.0.0</div>
+        </div>
+
+        <div class="author-box">
+            <div style="font-size: 12px; color: #666; text-transform: uppercase; letter-spacing: 1px;">Developed by
+            </div>
+            <div class="author-name">Dzung Nguyen</div>
+        </div>
+
+        <section>
+            <h2>About this Extension</h2>
+            <p>jQuery Inspector is a powerful development tool designed for developers working with the jQuery library.
+                It provides deep insights into internal data structures and events bound to DOM elements on the page.
+            </p>
+        </section>
+
+        <section>
+            <h2>Key Features</h2>
+            <ul>
+                <li><strong>Data Inspector:</strong> Explore all internal data stored via jQuery <code>.data()</code>.
+                </li>
+                <li><strong>Event Manager:</strong> List all events (Direct, Delegate, Live) with their source code
+                    handlers.</li>
+                <li><strong>Manual Trigger:</strong> Manually fire any event directly from the control interface.</li>
+                <li><strong>Live Tree Search:</strong> Fast element filtering by ID, Class, Tag, or Data attribute name.
+                </li>
+                <li><strong>Console Integration:</strong> Export complex data to the Console for detailed inspection.
+                </li>
+            </ul>
+        </section>
+
+        <section>
+            <h2>Support the Project</h2>
+            <p>If you find this tool helpful and want to support its continued development, you can buy me a coffee!
+                Your support is greatly appreciated.</p>
+            <div style="margin-top: 15px;">
+                <a href="https://paypal.me/dungnguyent" target="_blank"
+                    style="display: inline-block; background: #0070ba; color: #fff; padding: 10px 20px; border-radius: 5px; text-decoration: none; font-weight: bold;">
+                    Support via PayPal</a>
+            </div>
+        </section>
+
+        <section>
+            <h2>Privacy & Security</h2>
+            <p>We value your privacy:</p>
+            <ul>
+                <li>The application <strong>does not</strong> collect or store any personal data.</li>
+                <li>All analysis happens locally on your browser.</li>
+                <li>No data is sent to external servers.</li>
+                <li>The application only operates when you actively open the DevTools tab.</li>
+            </ul>
+        </section>
+
+        <div class="footer">
+            &copy; 2025 Dzung Nguyen. Released under Open Source license.
+        </div>
+    </div>
+</body>
+
+</html>

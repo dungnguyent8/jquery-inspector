@@ -1,6 +1,6 @@
 //add new sidebar to the elements' tab
 chrome.devtools.panels.elements.createSidebarPane(
-	"Data & Events Tree",
+	"jQuery Inspector",
 	function (sidebar) {
 		function updateElementProperties() {
 			sidebar.setPage("../pages/dataEventInspector.html");

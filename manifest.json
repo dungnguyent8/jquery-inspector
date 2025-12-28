@@ -2,17 +2,16 @@
    "content_security_policy": {
       "extension_pages": "script-src 'self'; object-src 'self'"
    },
-   "description": "Chrome Developer Tools extension for jQuery development",
+   "description": "Advanced DevTools for jQuery: Inspect internal data, events, and trigger handlers. Features live tree search and source code navigation.",
    "devtools_page": "pages/devtools.html",
    "icons": {
       "128": "images/selectorInspecer_128_128.png",
       "16": "images/selectorInspecer_16_16.png",
       "48": "images/selectorInspecer_48_48.png"
    },
-   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmXSX1Vm68iqzJeoOHHWmXcXCz5ZmrW15i6XBiFEluLDACPoSRi4hT/J/K/dAsEGsgw3HFOGPexcaboh4ULJ9GDCS4dw7ho3R1TqAM1FebCwWsCPBHt9boPliaoaORZ5Y5/Gv/NkABnq4PmYtylSX2HGepf0ukG+5ljbpF2/uaX5ySEyPYiu5ar1pae6H62M87WXGakEAY5NQMgPih9zykgD3qYPG8DpXo2ZoolNjq3nGUlf/RHSMPUAiIJwz/EchkhyK8YxtXyLyQRIzeYwVmAbad1EZ1W63LBtcN5orme9ahMJWbKM8sKXMpZn0gMdySPNuztaiaE/ZW2FC3q4+dQIDAQAB",
+   "author": "Dũng Nguyễn",
    "manifest_version": 3,
    "minimum_chrome_version": "88",
-   "name": "jQuery Debugger v3",
-   "update_url": "https://clients2.google.com/service/update2/crx",
-   "version": "0.3"
+   "name": "jQuery Inspector",
+   "version": "1.0"
 }
