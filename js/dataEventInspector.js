@@ -1,4 +1,4 @@
-$(document).ready(function () {
+$(function () {
     function update() {
         chrome.devtools.inspectedWindow.eval(
             "(" + page_getDataAndEventsTree.toString() + ")()",
