@@ -104,6 +104,44 @@ $(function () {
         $menu.hide();
     });
 
+    // Hover Highlight Logic
+    $(document).on('mouseenter', '.tree-node', function (e) {
+        e.stopPropagation();
+        var index = $(this).data('ref-index');
+        if (index !== undefined) {
+            chrome.devtools.inspectedWindow.eval(
+                "(function(index) {" +
+                "  var el = window._jquery_debugger_refs[index];" +
+                "  if (!el || el.nodeType !== 1) return;" +
+                "  var rect = el.getBoundingClientRect();" +
+                "  var scrollX = window.pageXOffset || document.documentElement.scrollLeft;" +
+                "  var scrollY = window.pageYOffset || document.documentElement.scrollTop;" +
+                "  var overlay = document.getElementById('_jq_debugger_highlight');" +
+                "  if (!overlay) {" +
+                "    overlay = document.createElement('div');" +
+                "    overlay.id = '_jq_debugger_highlight';" +
+                "    overlay.style.pointerEvents = 'none';" +
+                "    overlay.style.position = 'absolute';" +
+                "    overlay.style.zIndex = '2147483647';" +
+                "    overlay.style.backgroundColor = 'rgba(135, 206, 235, 0.4)';" +
+                "    overlay.style.border = '1px solid #007bff';" +
+                "    overlay.style.boxSizing = 'border-box';" +
+                "    document.body.appendChild(overlay);" +
+                "  }" +
+                "  overlay.style.left = (rect.left + scrollX) + 'px';" +
+                "  overlay.style.top = (rect.top + scrollY) + 'px';" +
+                "  overlay.style.width = rect.width + 'px';" +
+                "  overlay.style.height = rect.height + 'px';" +
+                "  overlay.style.display = 'block';" +
+                "})(" + index + ")"
+            );
+        }
+    }).on('mouseleave', '.tree-node', function () {
+        chrome.devtools.inspectedWindow.eval(
+            "var overlay = document.getElementById('_jq_debugger_highlight'); if(overlay) overlay.style.display = 'none';"
+        );
+    });
+
     // Context: Inspected Page
     function page_getDataAndEventsTree() {
         try {
