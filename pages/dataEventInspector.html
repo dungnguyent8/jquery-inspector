@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+	<style>
+		* {
+			margin: 0;
+			padding: 0;
+			box-sizing: border-box;
+		}
+
+		body {
+			font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+			background: #f5f5f5;
+			padding: 10px;
+		}
+
+		#infoBar {
+			background: linear-gradient(to bottom, #e6e6e6, #fafafa, #fafafa, #e6e6e6);
+			padding: 8px 12px;
+			margin-bottom: 10px;
+			border-radius: 4px;
+			position: sticky;
+			top: 0;
+			z-index: 100;
+		}
+
+		#selectedElement {
+			font-weight: bold;
+			color: #881391;
+		}
+
+		#stats {
+			margin-left: 10px;
+			color: #666;
+		}
+
+		#treeContainer {
+			background: white;
+			border-radius: 4px;
+			box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+			padding: 8px;
+		}
+
+		.tree-node {
+			margin-left: 20px;
+			position: relative;
+		}
+
+		.tree-toggle {
+			display: inline-block;
+			width: 16px;
+			height: 16px;
+			cursor: pointer;
+			vertical-align: middle;
+			margin-right: 4px;
+			background: url('../images/triangle.png') no-repeat;
+			transform: rotate(-90deg);
+			transition: transform 0.2s;
+		}
+
+		.tree-toggle.expanded {
+			transform: rotate(0deg);
+		}
+
+		.tree-toggle::before {
+			content: '';
+			display: inline-block;
+		}
+
+		.tree-label {
+			display: inline-block;
+			padding: 3px 8px;
+			margin: 2px 0;
+			background: #f0f0f0;
+			border-radius: 3px;
+			cursor: pointer;
+			transition: background 0.2s;
+		}
+
+		.tree-label:hover {
+			background: #e0e0e0;
+		}
+
+		.tree-label.has-events {
+			border-left: 3px solid #4CAF50;
+		}
+
+		.tree-label.has-data {
+			border-left: 3px solid #2196F3;
+		}
+
+		.tree-label.has-both {
+			border-left: 3px solid #FF9800;
+		}
+
+		.tree-label.selected {
+			background: #ffe0b2;
+			font-weight: bold;
+		}
+
+		.element-tag {
+			color: #881391;
+			font-weight: bold;
+		}
+
+		.element-info {
+			color: #666;
+			font-size: 11px;
+			margin-left: 5px;
+		}
+
+		.section {
+			margin-top: 8px;
+			padding: 6px;
+			background: #fafafa;
+			border-radius: 3px;
+			display: none;
+		}
+
+		.section.visible {
+			display: block;
+		}
+
+		.section-header {
+			font-weight: bold;
+			color: #333;
+			margin-bottom: 4px;
+			padding-bottom: 4px;
+			border-bottom: 1px solid #e0e0e0;
+		}
+
+		.section-header.events {
+			color: #4CAF50;
+		}
+
+		.section-header.data {
+			color: #2196F3;
+		}
+
+		.property {
+			padding: 3px 8px 3px 20px;
+			border-left: 2px solid transparent;
+			margin: 2px 0;
+			font-size: 12px;
+		}
+
+		.property.event {
+			border-left-color: #4CAF50;
+		}
+
+		.property.data {
+			border-left-color: #2196F3;
+		}
+
+		.property-name {
+			color: #333;
+			font-weight: bold;
+		}
+
+		.property-value {
+			color: #666;
+			max-width: 400px;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			display: inline-block;
+			vertical-align: top;
+		}
+
+		.event-type {
+			color: #C41A16;
+			font-weight: bold;
+		}
+
+		.event-info {
+			color: #666;
+			font-size: 11px;
+		}
+
+		.event-code {
+			font-family: 'Consolas', 'Courier New', monospace;
+			font-size: 11px;
+			background: #fff;
+			padding: 4px;
+			margin: 3px 0;
+			border: 1px solid #ddd;
+			border-radius: 2px;
+			white-space: pre-wrap;
+			word-break: break-all;
+			max-height: 60px;
+			overflow-y: auto;
+		}
+
+		.no-content {
+			color: #999;
+			font-style: italic;
+			padding: 5px 0;
+		}
+
+		#loading {
+			text-align: center;
+			padding: 40px;
+			color: #666;
+		}
+
+		#emptyState {
+			text-align: center;
+			padding: 40px;
+			color: #999;
+		}
+
+		#emptyState img {
+			width: 64px;
+			height: 64px;
+			opacity: 0.5;
+			margin-bottom: 10px;
+		}
+	</style>
+	<script src="../js/jquery-1.7.1.min.js"></script>
+	<script src="../js/main.js"></script>
+	<script src="../js/dataEventInspector.js"></script>
+</head>
+
+<body>
+	<div id="infoBar">
+		<span>Selected: <span id="selectedElement">None</span></span>
+		<span id="stats"></span>
+	</div>
+
+	<div id="treeContainer">
+		<div id="treeRoot"></div>
+	</div>
+</body>
+
+</html>
