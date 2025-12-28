@@ -215,6 +215,37 @@
 			opacity: 0.5;
 			margin-bottom: 10px;
 		}
+
+		/* Custom Context Menu */
+		#contextMenu {
+			position: fixed;
+			display: none;
+			z-index: 1000;
+			background: #fff;
+			border: 1px solid #ccc;
+			box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.2);
+			padding: 4px 0;
+			min-width: 160px;
+			border-radius: 2px;
+			font-size: 12px;
+		}
+
+		.menu-item {
+			padding: 5px 15px;
+			cursor: pointer;
+			color: #333;
+		}
+
+		.menu-item:hover {
+			background-color: #3871e1;
+			color: #fff;
+		}
+
+		.menu-separator {
+			height: 1px;
+			background: #eee;
+			margin: 4px 0;
+		}
 	</style>
 	<script src="../js/jquery-3.7.1.min.js"></script>
 	<script src="../js/main.js"></script>
@@ -243,6 +274,14 @@
 
 	<div id="treeContainer">
 		<div id="treeRoot"></div>
+	</div>
+
+	<div id="contextMenu">
+		<div class="menu-item" data-action="reveal">Reveal in Elements panel</div>
+		<div class="menu-item" data-action="scroll">Scroll into view</div>
+		<div class="menu-separator"></div>
+		<div class="menu-item" data-action="store">Store as global variable</div>
+		<div class="menu-item" data-action="log">Log to console</div>
 	</div>
 </body>
 
