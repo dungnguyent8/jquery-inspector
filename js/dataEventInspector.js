@@ -112,6 +112,15 @@ $(function () {
         }
     });
 
+    $(document).on('click', '.inspect-data', function (e) {
+        e.stopPropagation();
+        var refIndex = $(this).data('ref-index');
+        var key = $(this).data('key');
+        if (refIndex !== undefined) {
+            chrome.devtools.inspectedWindow.eval("console.log('jQuery Data: " + key + "', window._jquery_debugger_data_refs[" + refIndex + "])");
+        }
+    });
+
     // Hover Highlight Logic
     $(document).on('mouseenter', '.tree-node', function (e) {
         e.stopPropagation();
@@ -159,6 +168,7 @@ $(function () {
             // Initialize/Clear references on the inspected page
             window._jquery_debugger_refs = [];
             window._jquery_debugger_handlers = [];
+            window._jquery_debugger_data_refs = [];
 
             var ver = $.fn.jquery.split('.');
             var major = parseInt(ver[0]);
@@ -236,23 +246,17 @@ $(function () {
                 var allData = $.data(el) || {};
                 for (var key in allData) {
                     if (key !== 'events' && key !== 'handle' && key.indexOf('_') !== 0 && key.indexOf('jQuery') !== 0) {
-                        // Safety check for data values to prevent circular/deep references
                         var val = allData[key];
-                        if (val !== null && typeof val === 'object') {
-                            if (val instanceof HTMLElement || val instanceof Window) {
-                                pureData[key] = "[DOM Element]";
-                            } else {
-                                try {
-                                    // Test if serializable
-                                    JSON.stringify(val);
-                                    pureData[key] = val;
-                                } catch (e) {
-                                    pureData[key] = "[Complex Object]";
-                                }
-                            }
-                        } else {
-                            pureData[key] = val;
-                        }
+
+                        // Luôn lưu tham chiếu để Inspect trong Console
+                        var dataRefIndex = window._jquery_debugger_data_refs.length;
+                        window._jquery_debugger_data_refs.push(val);
+
+                        pureData[key] = {
+                            val: val, // Sẽ được stringify an toàn bởi bộ replacer bên dưới
+                            refIndex: dataRefIndex,
+                            isObject: (val !== null && typeof val === 'object' && !(val instanceof HTMLElement || val instanceof Window))
+                        };
                     }
                 }
 
@@ -433,17 +437,23 @@ $(function () {
         if (node.hasData) {
             $details.append('<div class="section-header data">Data</div>');
             for (var key in node.data) {
-                var val = node.data[key];
+                var item = node.data[key];
                 var $prop = $('<div class="property data"></div>');
+
                 $prop.append('<span class="property-name">' + key + '</span>: ');
 
-                if (typeof val === 'object' && val !== null) {
-                    var jsonStr = JSON.stringify(val, null, 2);
-                    $prop.append('<span class="property-value json-view">' + jsonStr + '</span>');
+                if (item.isObject) {
+                    // Nếu là object, hiển thị JSON rút gọn hoặc chữ [Circular]/[DOM...] nếu replacer đã xử lý
+                    var display = (typeof item.val === 'string') ? item.val : JSON.stringify(item.val, null, 2);
+                    $prop.append('<span class="property-value json-view">' + display + '</span>');
                 } else {
-                    $prop.append('<span class="property-value">' + val + '</span>');
+                    // Nếu là primitive (string, number, bool)
+                    $prop.append('<span class="property-value">' + item.val + '</span>');
                 }
 
+                if (item.refIndex !== -1) { // Only show inspect link if there's a valid reference
+                    $prop.append('<span class="jump-to-source inspect-data" style="margin-left:8px;" data-ref-index="' + item.refIndex + '" data-key="' + key + '">Inspect</span>');
+                }
                 $details.append($prop);
             }
         }
@@ -480,10 +490,15 @@ $(function () {
 
         $node.append($details);
         $label.on('click', function () {
+            var isAlreadySelected = $(this).hasClass('selected');
+
             $('.tree-label').removeClass('selected');
-            $(this).addClass('selected');
             $('.section').removeClass('visible');
-            $details.addClass('visible');
+
+            if (!isAlreadySelected) {
+                $(this).addClass('selected');
+                $details.addClass('visible');
+            }
         });
 
         if (visibleChildren.length > 0) {
