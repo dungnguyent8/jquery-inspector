@@ -104,6 +104,14 @@ $(function () {
         $menu.hide();
     });
 
+    $(document).on('click', '.jump-to-source', function (e) {
+        e.stopPropagation();
+        var handlerIndex = $(this).data('handler-index');
+        if (handlerIndex !== undefined) {
+            chrome.devtools.inspectedWindow.eval("inspect(window._jquery_debugger_handlers[" + handlerIndex + "])");
+        }
+    });
+
     // Hover Highlight Logic
     $(document).on('mouseenter', '.tree-node', function (e) {
         e.stopPropagation();
@@ -150,6 +158,7 @@ $(function () {
 
             // Initialize/Clear references on the inspected page
             window._jquery_debugger_refs = [];
+            window._jquery_debugger_handlers = [];
 
             var ver = $.fn.jquery.split('.');
             var major = parseInt(ver[0]);
@@ -167,12 +176,23 @@ $(function () {
                 for (var i = 0; i < obj.length; i++) {
                     var h = obj[i];
                     if (elem === undefined || !h.selector || $(elem).is(h.selector)) {
+                        var handlerFn = h.origHandler || h.handler;
+                        var hIndex = window._jquery_debugger_handlers.length;
+                        window._jquery_debugger_handlers.push(handlerFn);
+
+                        var delegatorName = null;
+                        if (delegator) {
+                            if (delegator.nodeType === 9) delegatorName = "document";
+                            else delegatorName = (delegator.tagName || "").toLowerCase() + (delegator.id ? "#" + delegator.id : "");
+                        }
+
                         res.push({
                             type: delegator ? (delegator.nodeType === 9 ? 'live' : 'delegate') : 'regular',
-                            code: (h.origHandler || h.handler).toString(),
+                            code: handlerFn.toString(),
+                            handlerIndex: hIndex,
                             selector: h.selector,
                             namespace: h.namespace,
-                            delegator: delegator ? (delegator.tagName + (delegator.id ? "#" + delegator.id : "")) : null
+                            delegator: delegatorName
                         });
                     }
                 }
@@ -353,11 +373,14 @@ $(function () {
 
         checkVisibility(rootData);
 
-        var totalElements = flatResult.nodes.length;
-        var elementsWithData = flatResult.nodes.filter(function (n) { return n.hasData; }).length;
-        var elementsWithEvents = flatResult.nodes.filter(function (n) { return n.hasEvents; }).length;
+        // Calculate stats only for matching elements
+        var matchingNodes = flatResult.nodes.filter(function (n) { return n._selfMatches; });
 
-        var statsText = totalElements + ' elements (' + elementsWithData + ' w/ data, ' + elementsWithEvents + ' w/ events)';
+        var totalElements = matchingNodes.length;
+        var elementsWithData = matchingNodes.filter(function (n) { return n.hasData; }).length;
+        var elementsWithEvents = matchingNodes.filter(function (n) { return n.hasEvents; }).length;
+
+        var statsText = totalElements + ' elements matching filters (' + elementsWithData + ' w/ data, ' + elementsWithEvents + ' w/ events)';
         if (flatResult.truncated) {
             statsText += ' <span style="color:#C41A16; font-weight:bold;">(Truncated)</span>';
         }
@@ -406,26 +429,52 @@ $(function () {
         $node.append($label);
         var $details = $('<div class="section"></div>');
 
+        // Render Data First
+        if (node.hasData) {
+            $details.append('<div class="section-header data">Data</div>');
+            for (var key in node.data) {
+                var val = node.data[key];
+                var $prop = $('<div class="property data"></div>');
+                $prop.append('<span class="property-name">' + key + '</span>: ');
+
+                if (typeof val === 'object' && val !== null) {
+                    var jsonStr = JSON.stringify(val, null, 2);
+                    $prop.append('<span class="property-value json-view">' + jsonStr + '</span>');
+                } else {
+                    $prop.append('<span class="property-value">' + val + '</span>');
+                }
+
+                $details.append($prop);
+            }
+        }
+
+        // Render Events Second
         if (node.hasEvents) {
             $details.append('<div class="section-header events">Events</div>');
             for (var type in node.events) {
                 node.events[type].forEach(function (h) {
                     var $eventProp = $('<div class="property event"></div>');
-                    var info = '<span class="event-type">' + type + '</span> <span class="event-info">[' + h.type + ']</span>';
-                    if (h.selector) info += ' <span class="event-info">via ' + h.selector + '</span>';
-                    if (h.delegator) info += ' <span class="event-info">on ' + h.delegator + '</span>';
-                    $eventProp.append(info + '<div class="event-code">' + h.code + '</div>');
+                    var badgeClass = "badge-" + h.type;
+                    var badgeLabel = (h.type === 'regular') ? 'Direct' : h.type;
+
+                    var header = '<span class="event-type">' + type + (h.namespace ? '<span class="event-info">.' + h.namespace + '</span>' : '') + '</span>';
+                    header += '<span class="event-badge ' + badgeClass + '">' + badgeLabel + '</span>';
+                    header += '<span class="jump-to-source" data-handler-index="' + h.handlerIndex + '">Jump to source</span>';
+
+                    $eventProp.append(header);
+
+                    var $detailsBox = $('<div class="event-details-box"></div>');
+                    if (h.selector) {
+                        $detailsBox.append('<div class="detail-row"><span class="detail-label">Filter:</span> <code>' + h.selector + '</code></div>');
+                    }
+                    if (h.delegator) {
+                        $detailsBox.append('<div class="detail-row"><span class="detail-label">Bound on:</span> <code>' + h.delegator + '</code></div>');
+                    }
+
+                    $eventProp.append($detailsBox);
+                    $eventProp.append('<div class="event-code">' + h.code + '</div>');
                     $details.append($eventProp);
                 });
-            }
-        }
-
-        if (node.hasData) {
-            $details.append('<div class="section-header data">Data</div>');
-            for (var key in node.data) {
-                var val = node.data[key];
-                var display = (typeof val === 'object') ? JSON.stringify(val) : val;
-                $details.append('<div class="property data"><span class="property-name">' + key + '</span>: <span class="property-value">' + display + '</span></div>');
             }
         }
 

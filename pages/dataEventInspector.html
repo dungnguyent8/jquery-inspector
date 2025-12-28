@@ -160,20 +160,87 @@
 
 		.property-value {
 			color: #666;
-			max-width: 400px;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			display: inline-block;
+			word-break: break-all;
 			vertical-align: top;
 		}
 
+		.property-value.json-view {
+			display: block;
+			background: #f8f8f8;
+			border: 1px solid #ddd;
+			padding: 5px;
+			margin-top: 4px;
+			font-family: 'Consolas', monospace;
+			font-size: 11px;
+			white-space: pre-wrap;
+			max-height: 200px;
+			overflow-y: auto;
+			border-radius: 3px;
+		}
+
 		.event-type {
-			color: #C41A16;
+			color: #333;
 			font-weight: bold;
+			font-size: 13px;
+		}
+
+		.event-badge {
+			display: inline-block;
+			padding: 1px 4px;
+			border-radius: 3px;
+			font-size: 9px;
+			text-transform: uppercase;
+			margin-left: 5px;
+			vertical-align: middle;
+		}
+
+		.badge-regular {
+			background: #e8f0fe;
+			color: #1a73e8;
+			border: 1px solid #1a73e8;
+		}
+
+		.badge-delegate {
+			background: #fef7e0;
+			color: #ea8600;
+			border: 1px solid #ea8600;
+		}
+
+		.badge-live {
+			background: #fce8e6;
+			color: #d93025;
+			border: 1px solid #d93025;
+		}
+
+		.event-details-box {
+			margin-top: 4px;
+			padding-left: 10px;
+			border-left: 2px solid #eee;
+			font-size: 11px;
+			color: #666;
+		}
+
+		.detail-row {
+			margin-bottom: 2px;
+		}
+
+		.detail-label {
+			font-weight: bold;
+			color: #888;
+			width: 65px;
+			display: inline-block;
+		}
+
+		.jump-to-source {
+			color: #1a73e8;
+			text-decoration: underline;
+			cursor: pointer;
+			font-weight: normal;
+			float: right;
 		}
 
 		.event-info {
-			color: #666;
+			color: #999;
 			font-size: 11px;
 		}
 
