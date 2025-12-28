@@ -5,11 +5,13 @@ $(function () {
     $('#filterData').prop('checked', localStorage.getItem('jq_debug_filterData') === 'true');
 
     function update() {
+        $('#stats').html('<span class="loading-spinner"></span> Loading data...');
         chrome.devtools.inspectedWindow.eval(
             "(" + page_getDataAndEventsTree.toString() + ")()",
             function (resultStr, isException) {
                 if (isException) {
                     $('#treeRoot').html('<div class="no-content">Error: ' + JSON.stringify(isException) + '</div>');
+                    $('#stats').text('Error loading data.');
                     return;
                 }
 
@@ -17,8 +19,10 @@ $(function () {
                     var result = typeof resultStr === 'string' ? JSON.parse(resultStr) : resultStr;
                     if (!result) {
                         $('#treeRoot').html('<div class="no-content">No element selected or jQuery not found.</div>');
+                        $('#stats').text('No selection or jQuery.');
                     } else if (result.error) {
                         $('#treeRoot').html('<div class="no-content">' + result.error + '</div>');
+                        $('#stats').text(result.error);
                     } else {
                         currentData = result;
                         updateEventDropdown(result.allEvents || []);
@@ -26,6 +30,7 @@ $(function () {
                     }
                 } catch (e) {
                     $('#treeRoot').html('<div class="no-content">JSON Parse Error: ' + e.message + '</div>');
+                    $('#stats').text('Parse Error.');
                 }
             }
         );
@@ -50,11 +55,37 @@ $(function () {
         }
     }
 
-    $('#filterData, #filterEvent').on('change', function () {
+    var filterTimeout = null;
+    function triggerFilter() {
+        if (!currentData) return;
+        $('#stats').html('<span class="loading-spinner"></span> Filtering...');
+
+        if (filterTimeout) clearTimeout(filterTimeout);
+        // Dùng setTimeout để trình duyệt kịp vẽ UI "Filtering..." trước khi chạy logic render nặng
+        filterTimeout = setTimeout(function () {
+            renderTree(currentData);
+        }, 50);
+    }
+
+    $('#filterData').on('change', function () {
         localStorage.setItem('jq_debug_filterData', $('#filterData').is(':checked'));
-        localStorage.setItem('jq_debug_filterEvent', $('#filterEvent').val());
-        if (currentData) renderTree(currentData);
+        triggerFilter();
     });
+    $('#filterEvent').on('change', function () {
+        localStorage.setItem('jq_debug_filterEvent', $('#filterEvent').val());
+        triggerFilter();
+    });
+
+    var searchTimeout = null;
+    $('#treeSearch').on('input', function () {
+        $('#stats').html('<span class="loading-spinner"></span> Searching...');
+        if (searchTimeout) clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(function () {
+            if (currentData) renderTree(currentData);
+        }, 200); // 200ms debounce cho search để gõ phím mượt hơn
+    });
+
+    $('#refreshBtn').on('click', function () { update(); });
 
     // Update on selection change
     update();
@@ -109,6 +140,22 @@ $(function () {
         var handlerIndex = $(this).data('handler-index');
         if (handlerIndex !== undefined) {
             chrome.devtools.inspectedWindow.eval("inspect(window._jquery_debugger_handlers[" + handlerIndex + "])");
+        }
+    });
+
+    $(document).on('click', '.trigger-btn', function (e) {
+        e.stopPropagation();
+        var refIndex = $(this).closest('.tree-node').data('ref-index');
+        var eventType = $(this).data('type');
+        if (refIndex !== undefined && eventType) {
+            chrome.devtools.inspectedWindow.eval("jQuery(window._jquery_debugger_refs[" + refIndex + "]).trigger('" + eventType + "')");
+
+            var $btn = $(this);
+            var originalText = $btn.text();
+            $btn.text('Done!').css('background', '#d4edda');
+            setTimeout(function () {
+                $btn.text(originalText).css('background', '');
+            }, 800);
         }
     });
 
@@ -244,19 +291,31 @@ $(function () {
 
                 var pureData = {};
                 var allData = $.data(el) || {};
+                var searchIndexParts = [el.tagName, el.id || '', el.className || ''];
                 for (var key in allData) {
                     if (key !== 'events' && key !== 'handle' && key.indexOf('_') !== 0 && key.indexOf('jQuery') !== 0) {
                         var val = allData[key];
 
-                        // Luôn lưu tham chiếu để Inspect trong Console
                         var dataRefIndex = window._jquery_debugger_data_refs.length;
                         window._jquery_debugger_data_refs.push(val);
 
                         pureData[key] = {
-                            val: val, // Sẽ được stringify an toàn bởi bộ replacer bên dưới
+                            val: val,
                             refIndex: dataRefIndex,
                             isObject: (val !== null && typeof val === 'object' && !(val instanceof HTMLElement || val instanceof Window))
                         };
+
+                        searchIndexParts.push(key);
+                        if (val !== null && typeof val === 'object') {
+                            for (var subK in val) {
+                                searchIndexParts.push(subK); // Thêm key bên trong object vào search index
+                                if (typeof val[subK] !== 'object' && val[subK] !== null) {
+                                    searchIndexParts.push(String(val[subK]));
+                                }
+                            }
+                        } else if (val !== null) {
+                            searchIndexParts.push(String(val));
+                        }
                     }
                 }
 
@@ -267,6 +326,8 @@ $(function () {
                             var camelKey = attr.name.substring(5).replace(/-([a-z])/g, function (g) { return g[1].toUpperCase(); });
                             if (pureData[camelKey] === undefined) {
                                 pureData[camelKey] = attr.value;
+                                searchIndexParts.push(camelKey);
+                                searchIndexParts.push(String(attr.value));
                             }
                         }
                     }
@@ -279,7 +340,8 @@ $(function () {
                     data: pureData,
                     events: simplifiedEvents,
                     hasData: Object.keys(pureData).length > 0,
-                    hasEvents: Object.keys(simplifiedEvents).length > 0
+                    hasEvents: Object.keys(simplifiedEvents).length > 0,
+                    searchIndex: searchIndexParts.join(' ').toLowerCase()
                 };
             }
 
@@ -359,11 +421,20 @@ $(function () {
         var filterData = $('#filterData').is(':checked');
         var filterEvent = $('#filterEvent').val();
 
+        var searchKeyword = $('#treeSearch').val().toLowerCase().trim();
+
         // Recursively check if a node or any of its descendants match the filter
         function checkVisibility(node) {
-            var matchesData = !filterData || node.hasData;
-            var matchesEvent = !filterEvent || (node.events && node.events[filterEvent]);
-            var selfMatches = matchesData && matchesEvent;
+            var matchesDataFilter = !filterData || node.hasData;
+            var matchesEventFilter = !filterEvent || (node.events && node.events[filterEvent]);
+
+            // Search logic
+            var matchesSearch = true;
+            if (searchKeyword && node.searchIndex) {
+                matchesSearch = node.searchIndex.indexOf(searchKeyword) !== -1;
+            }
+
+            var selfMatches = matchesDataFilter && matchesEventFilter && matchesSearch;
 
             var anyChildMatches = false;
             node.children.forEach(function (child) {
@@ -392,14 +463,15 @@ $(function () {
 
         $('#treeRoot').empty();
         if (rootData._isVisible) {
-            $('#treeRoot').append(createNodeHtml(rootData, true));
+            $('#treeRoot').append(createNodeHtml(rootData, 0));
         } else {
             $('#treeRoot').append('<div class="no-content">No elements match the current filters.</div>');
         }
     }
 
-    function createNodeHtml(node, isRoot) {
+    function createNodeHtml(node, depth) {
         var $node = $('<div class="tree-node"></div>');
+        $node.css('--depth', depth);
         $node.data('ref-index', node.refIndex);
         var $label = $('<div class="tree-label"></div>');
 
@@ -470,6 +542,7 @@ $(function () {
                     var header = '<span class="event-type">' + type + (h.namespace ? '<span class="event-info">.' + h.namespace + '</span>' : '') + '</span>';
                     header += '<span class="event-badge ' + badgeClass + '">' + badgeLabel + '</span>';
                     header += '<span class="jump-to-source" data-handler-index="' + h.handlerIndex + '">Jump to source</span>';
+                    header += '<span class="trigger-btn" data-type="' + type + '" title="Manually trigger this event">Trigger</span>';
 
                     $eventProp.append(header);
 
@@ -503,7 +576,7 @@ $(function () {
 
         if (visibleChildren.length > 0) {
             var $childrenContainer = $('<div class="tree-children"></div>');
-            visibleChildren.forEach(function (child) { $childrenContainer.append(createNodeHtml(child, false)); });
+            visibleChildren.forEach(function (child) { $childrenContainer.append(createNodeHtml(child, depth + 1)); });
             $node.append($childrenContainer);
         }
         return $node;

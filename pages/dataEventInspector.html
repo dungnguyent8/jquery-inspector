@@ -11,35 +11,77 @@
 
 		body {
 			font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-			background: #f5f5f5;
-			padding: 10px;
+			background: #fff;
+			margin: 0;
+			padding: 0;
+			display: flex;
+			flex-direction: column;
+			height: 100vh;
+			overflow: hidden;
+		}
+
+		#filterBar {
+			padding: 4px 5px;
+			display: flex;
+			align-items: center;
+			background-color: #f3f3f3;
+			border-bottom: 1px solid #d0d0d0;
+			font-size: 11px;
+			gap: 8px;
+			flex-shrink: 0;
+		}
+
+		#filterBar label {
+			display: flex;
+			align-items: center;
+			gap: 4px;
+			white-space: nowrap;
+			color: #333;
+		}
+
+		#filterEvent {
+			font-size: 11px;
+			padding: 1px 4px;
+			border-radius: 3px;
+			border: 1px solid #ccc;
+			background: #fff;
+		}
+
+		#treeSearch {
+			flex: 1;
+			padding: 2px 6px;
+			border: 1px solid #ccc;
+			border-radius: 3px;
+			font-size: 11px;
+			outline: none;
+		}
+
+		#treeSearch:focus {
+			border-color: #1a73e8;
 		}
 
 		#infoBar {
-			background: linear-gradient(to bottom, #e6e6e6, #fafafa, #fafafa, #e6e6e6);
-			padding: 8px 12px;
-			margin-bottom: 10px;
-			border-radius: 4px;
-			position: sticky;
-			top: 0;
-			z-index: 100;
+			padding: 5px 10px;
+			background-color: #fff;
+			border-bottom: 1px solid #eee;
+			display: flex;
+			align-items: center;
+			font-size: 11px;
+			color: #666;
+			flex-shrink: 0;
 		}
 
 		#selectedElement {
 			font-weight: bold;
 			color: #881391;
-		}
-
-		#stats {
-			margin-left: 10px;
-			color: #666;
+			margin-right: 15px;
 		}
 
 		#treeContainer {
-			background: white;
-			border-radius: 4px;
-			box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-			padding: 8px;
+			flex: 1;
+			overflow-y: auto;
+			overflow-x: hidden;
+			padding: 8px 0;
 		}
 
 		.tree-node {
@@ -111,11 +153,17 @@
 		}
 
 		.section {
-			margin-top: 8px;
-			padding: 6px;
-			background: #fafafa;
-			border-radius: 3px;
+			margin: 8px 0;
+			padding: 10px;
+			background: #fcfcfc;
+			border-top: 1px solid #eee;
+			border-bottom: 1px solid #eee;
 			display: none;
+			/* Break out of indentation */
+			margin-left: calc(-1 * (var(--depth) + 1) * 20px);
+			width: calc(100vw - 12px);
+			/* Approximate width based on scrollbar */
+			box-sizing: border-box;
 		}
 
 		.section.visible {
@@ -313,6 +361,59 @@
 			background: #eee;
 			margin: 4px 0;
 		}
+
+		.loading-spinner {
+			display: inline-block;
+			width: 12px;
+			height: 12px;
+			border: 2px solid rgba(26, 115, 232, 0.3);
+			border-radius: 50%;
+			border-top-color: #1a73e8;
+			animation: spin 1s linear infinite;
+			margin-right: 5px;
+			vertical-align: middle;
+		}
+
+		@keyframes spin {
+			from {
+				transform: rotate(0deg);
+			}
+
+			to {
+				transform: rotate(360deg);
+			}
+		}
+
+		#refreshBtn {
+			background: #1a73e8;
+			color: white;
+			border: none;
+			padding: 4px 10px;
+			border-radius: 4px;
+			cursor: pointer;
+			font-size: 11px;
+			margin-left: 10px;
+		}
+
+		#refreshBtn:hover {
+			background: #174ea6;
+		}
+
+		.trigger-btn {
+			float: right;
+			background: #f1f3f4;
+			border: 1px solid #ccc;
+			color: #333;
+			padding: 0 5px;
+			border-radius: 3px;
+			cursor: pointer;
+			font-size: 9px;
+			margin-left: 5px;
+		}
+
+		.trigger-btn:hover {
+			background: #e8eaed;
+		}
 	</style>
 	<script src="../js/jquery-3.7.1.min.js"></script>
 	<script src="../js/main.js"></script>
@@ -320,23 +421,24 @@
 </head>
 
 <body>
-	<div id="infoBar">
-		<span>Selected: <span id="selectedElement">None</span></span>
-		<span id="stats"></span>
-	</div>
-
-	<div id="filterBar"
-		style="padding: 0 10px 10px; display: flex; align-items: center; gap: 15px; font-size: 12px; color: #444;">
-		<label style="display: flex; align-items: center; gap: 5px; cursor: pointer;">
-			<input type="checkbox" id="filterData"> Only with Data
+	<div id="filterBar">
+		<button id="refreshBtn" title="Refresh data for current element">Refresh</button>
+		<div style="width: 1px; height: 16px; background: #ccc; margin: 0 4px;"></div>
+		<label title="Show only elements that have jQuery data associated with them">
+			<input type="checkbox" id="filterData"> Data
 		</label>
-		<label style="display: flex; align-items: center; gap: 5px;">
-			Event:
-			<select id="filterEvent"
-				style="font-size: 11px; padding: 1px 4px; border-radius: 3px; border: 1px solid #ccc;">
+		<label>
+			Ev:
+			<select id="filterEvent">
 				<option value="">All</option>
 			</select>
 		</label>
+		<input type="text" id="treeSearch" placeholder="Filter by tag, id, class or data key...">
+	</div>
+
+	<div id="infoBar">
+		<div id="selectedElement">No element selected</div>
+		<div id="stats">Select an element to inspect jQuery data and events.</div>
 	</div>
 
 	<div id="treeContainer">
